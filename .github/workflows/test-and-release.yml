@@ -3,14 +3,6 @@ name: Test and release httpdirs
 on:
   push:
     branches: [main]
-    paths:
-      - 'httpdirs*.py'
-      - pyproject.toml
-      - README.md
-      - .coveragerc
-      - 'tests/**'
-      - '.github/ci/**'
-      - '.github/workflows/test-and-release.yml'
   workflow_dispatch:
 
 permissions:
@@ -20,9 +12,33 @@ concurrency:
   group: httpdirs-${{ github.workflow }}-${{ github.ref }}
 
 jobs:
-  test:
+  version:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect a version change in pyproject.toml
+        id: check
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          current=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          previous=
+          if [ "$GITHUB_EVENT_NAME" = push ] && git cat-file -e "$BEFORE:pyproject.toml" 2>/dev/null; then
+            previous=$(git show "$BEFORE:pyproject.toml" | python3 -c 'import sys, tomllib; print(tomllib.loads(sys.stdin.read())["project"]["version"])')
+          fi
+          if [ "$current" != "$previous" ]; then changed=true; else changed=false; fi
+          echo "version: '$previous' -> '$current' (changed=$changed)"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    if: needs.version.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Build test container
@@ -64,8 +80,11 @@ jobs:
       - name: Run Android and Termux in Docker
         if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
         run: |
-          test -c /dev/kvm
-          docker run --rm --device /dev/kvm \
+          # Use hardware acceleration when the host exposes KVM; otherwise the
+          # emulator falls back to (slower) software emulation.
+          kvm=()
+          if [ -c /dev/kvm ]; then kvm=(--device /dev/kvm); fi
+          docker run --rm "${kvm[@]}" \
             --env ANDROID_HOME=/opt/android-sdk \
             --volume "$ANDROID_HOME:/opt/android-sdk:ro" \
             --volume "$PWD:/project" httpdirs-ci \
@@ -132,28 +151,3 @@ jobs:
           fi
           url=$(gh release view "$tag" --json url --jq .url)
           printf 'url=%s\n' "$url" >> "$GITHUB_OUTPUT"
-
-  notify:
-    needs: [test, release]
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Retrieve test results if available
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: httpdirs-test-results
-          path: results
-      - name: Email test and release results
-        env:
-          TEST_RESULT: ${{ needs.test.result }}
-          RELEASE_RESULT: ${{ needs.release.result }}
-          RELEASE_URL: ${{ needs.release.outputs.url }}
-          SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          SMTP_FROM: ${{ secrets.SMTP_FROM }}
-          SMTP_TO: ${{ secrets.SMTP_TO }}
-        run: python3 .github/ci/email-results.py

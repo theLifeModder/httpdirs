@@ -16,8 +16,9 @@ httpdirs --help
 httpdirs-server --help
 
 export XDG_STATE_HOME="$PWD/state"
-mkdir -p /sdcard/Download/httpdirs-ci/{MyStuff,Documents,Download} local/documents
-shared=/sdcard/Download/httpdirs-ci
+# Termux private storage stands in for Android shared storage, which needs a user-granted permission.
+shared="$PWD/shared"
+mkdir -p "$shared"/{MyStuff,Documents,Download} local/documents
 printf 'from shared storage' >"$shared/MyStuff/down.txt"
 printf 'from inside Termux' >local/documents/up.txt
 httpdirs-server "$shared" >server.log 2>&1 &

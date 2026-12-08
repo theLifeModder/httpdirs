@@ -12,7 +12,7 @@ avd=httpdirs-ci
 printf 'no\n' | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
     --name "$avd" --package "$image" --device pixel_6 --force
 emulator -avd "$avd" -no-window -no-audio -no-boot-anim -no-snapshot \
-    -no-metrics -accel on -gpu swiftshader -memory 2048 -cores 2 \
+    -no-metrics -accel auto -gpu swiftshader -memory 2048 -cores 2 \
     >results/emulator.log 2>&1 &
 emulator_pid=$!
 cleanup() {
@@ -21,8 +21,10 @@ cleanup() {
     adb emu kill >/dev/null 2>&1 || kill "$emulator_pid" 2>/dev/null || true
 }
 trap cleanup EXIT
-timeout 150 adb wait-for-device
-for ((attempt=0; attempt<90; attempt++)); do
+# Software emulation (no KVM) boots far slower, so allow a longer wait.
+if [[ -c /dev/kvm ]]; then boot_wait=150 boot_tries=90; else boot_wait=900 boot_tries=450; fi
+timeout "$boot_wait" adb wait-for-device
+for ((attempt=0; attempt<boot_tries; attempt++)); do
     if [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; then break; fi
     kill -0 "$emulator_pid"
     sleep 2
