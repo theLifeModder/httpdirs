@@ -7,6 +7,7 @@ on:
       - 'httpdirs*.py'
       - pyproject.toml
       - README.md
+      - .coveragerc
       - 'tests/**'
       - '.github/ci/**'
       - '.github/workflows/test-and-release.yml'
@@ -25,10 +26,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build test container
-        run: docker build -f .github/ci/Dockerfile -t httpdirs-ci .
-      - name: Run sync and CLI tests in Docker
+        id: image
         run: |
           mkdir -p results dist
+          docker build -f .github/ci/Dockerfile -t httpdirs-ci .
+      - name: Run sync and CLI tests in Docker
+        run: |
           docker run --rm --user "$(id -u):$(id -g)" \
             --volume "$PWD:/project" httpdirs-ci \
             python -m pytest -ra --junitxml=results/pytest.xml \
@@ -37,13 +40,18 @@ jobs:
             --cov-fail-under=95 | tee results/pytest.log
         shell: bash
       - name: Build and validate Python distributions in Docker
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        id: build
         run: |
           docker run --rm --user "$(id -u):$(id -g)" \
             --volume "$PWD:/project" httpdirs-ci sh -ec \
             'python -m build --no-isolation && python -m twine check --strict dist/*'
       - name: Install Android SDK packages
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        id: sdk
         run: sdkmanager 'platform-tools' 'emulator' 'system-images;android-35;default;x86_64'
       - name: Run Android and Termux in Docker
+        if: ${{ !cancelled() && steps.sdk.outcome == 'success' }}
         run: |
           test -c /dev/kvm
           docker run --rm --device /dev/kvm \
