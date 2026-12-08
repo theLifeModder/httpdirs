@@ -46,8 +46,19 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" \
             --volume "$PWD:/project" httpdirs-ci sh -ec \
             'python -m build --no-isolation && python -m twine check --strict dist/*'
-      - name: Install Android SDK packages
+      - uses: actions/setup-java@v4
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        id: java
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        if: ${{ !cancelled() && steps.java.outcome == 'success' }}
+        id: android_tools
+        with:
+          packages: platform-tools
+      - name: Install Android SDK packages
+        if: ${{ !cancelled() && steps.android_tools.outcome == 'success' }}
         id: sdk
         run: sdkmanager 'platform-tools' 'emulator' 'system-images;android-35;default;x86_64'
       - name: Run Android and Termux in Docker
