@@ -1,0 +1,45 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+
+# Execute using Termux's own Python and app UID on the virtual device.
+export TERM=dumb
+pkg install -y python python-pip
+cd "$HOME/httpdirs-test"
+python -m venv --system-site-packages --without-pip venv
+export PATH="$PWD/venv/bin:$PATH"
+python -m pip install --no-index --find-links wheels httpdirs
+httpdirs --help
+httpdirs-server --help
+
+export XDG_STATE_HOME="$PWD/state"
+mkdir -p /sdcard/Download/httpdirs-ci/{MyStuff,Documents,Download} local/documents
+shared=/sdcard/Download/httpdirs-ci
+printf 'from shared storage' >"$shared/MyStuff/down.txt"
+printf 'from inside Termux' >local/documents/up.txt
+httpdirs-server "$shared" >server.log 2>&1 &
+server=$!
+trap 'httpdirs stop "$PWD" || true; kill "$server" 2>/dev/null || true' EXIT
+python - <<'PY'
+import time
+from urllib.request import urlopen
+for attempt in range(60):
+    try:
+        with urlopen("http://127.0.0.1:8085/", timeout=1):
+            break
+    except OSError:
+        time.sleep(0.25)
+else:
+    raise SystemExit("Termux HTTP server did not start")
+PY
+cd local
+printf 'y\n' | httpdirs serve . --master server --interval 1
+test "$(cat mystuff/down.txt)" = 'from shared storage'
+test "$(cat "$shared/Documents/up.txt")" = 'from inside Termux'
+printf 'updated on Android' >"$shared/MyStuff/down.txt"
+for ((attempt=0; attempt<40; attempt++)); do
+    if [[ $(cat mystuff/down.txt) == 'updated on Android' ]]; then break; fi
+    sleep 0.25
+done
+test "$(cat mystuff/down.txt)" = 'updated on Android'
+httpdirs stop | grep 'Stopped 1 sync job'
+printf 'PASS: Android Termux installed the wheel, downloaded, uploaded, synced and stopped.\n'

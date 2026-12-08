@@ -4,3 +4,6 @@ __pycache__/
 build/
 dist/
 .venv/
+.coverage
+.coverage.*
+.pytest_cache/
