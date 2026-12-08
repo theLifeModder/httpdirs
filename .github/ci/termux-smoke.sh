@@ -3,7 +3,11 @@ set -euo pipefail
 
 # Execute using Termux's own Python and app UID on the virtual device.
 export TERM=dumb
-pkg install -y python python-pip
+# Use the signed official repository directly. The app's bundled pkg mirror
+# discovery can fail on defunct mirrors before it reaches apt.
+printf '%s\n' 'deb https://packages-cf.termux.dev/apt/termux-main stable main' > "$PREFIX/etc/apt/sources.list"
+apt-get -o Acquire::Retries=3 update
+apt-get -o Acquire::Retries=3 -o Dpkg::Options::=--force-confnew install -y python python-pip
 cd "$HOME/httpdirs-test"
 python -m venv --system-site-packages --without-pip venv
 export PATH="$PWD/venv/bin:$PATH"
