@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "httpdirs"
+version = "0.1.0"
+description = "Synchronize shared folders over localhost HTTP"
+requires-python = ">=3.9"
+dependencies = ["click>=8,<9"]
+
+[project.scripts]
+httpdirs = "httpdirs:cli"
+httpdirs-server = "httpdirs_server:main"
+
+[tool.setuptools]
+py-modules = ["httpdirs", "httpdirs_server"]
