@@ -6,8 +6,13 @@ build-backend = "setuptools.build_meta"
 name = "httpdirs"
 version = "0.1.0"
 description = "Synchronize shared folders over localhost HTTP"
+readme = "README.md"
 requires-python = ">=3.9"
 dependencies = ["click>=8,<9"]
+
+[project.urls]
+Repository = "https://github.com/thelifemodder/httpdirs"
+Issues = "https://github.com/thelifemodder/httpdirs/issues"
 
 [project.scripts]
 httpdirs = "httpdirs:cli"

@@ -35,6 +35,29 @@ Python's stock `http.server` supports downloads. The included
 It listens on the phone's loopback interface. Other local apps can reach
 loopback, so serve only the files you intend to make accessible.
 
+## Requirements
+
+### Traditional Android setup
+
+- Termux with Python 3.9 or later and pip. Grant Termux shared-storage access
+  so it can read the source files and write approved uploads.
+- Acode's built-in terminal with Python 3.9 or later, pip, and a writable
+  destination such as `/public`. Pip installs Click as a dependency.
+- An HTTP server in Termux serving the folder that contains `MyStuff`,
+  `Documents`, and `Downloads` (or Android's `Download`). The default
+  address is `http://127.0.0.1:8085/`. Use the included `httpdirs-server`
+  for two-way sync.
+
+### With an existing HTTP server
+
+The client can run in a POSIX terminal with Python 3.9 or later and pip.
+Termux is optional when you already have a compatible server reachable on the
+same device via localhost. The server must provide Python `http.server`-style
+directory listings and serve the relevant files over HTTP. A read-only server
+can handle downloads. Uploads require the conditional POST protocol implemented
+by `httpdirs-server`. The client uses the HTTP `Last-Modified` header for
+automatic conflict resolution and asks when it lacks a usable timestamp.
+
 ## CLI
 
 | Command | Arguments and options |
